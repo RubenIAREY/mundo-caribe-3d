@@ -1,10 +1,10 @@
 // Briznas de hierba de verdad alrededor del jugador: rejilla que se recoloca al andar. Nacen solo donde el suelo es verde y no hay nada encima.
 import * as THREE from 'three/webgpu'; import { MeshBVH } from 'three-mesh-bvh';
-import { vec3, float, positionLocal, positionGeometry, positionWorld, cameraPosition, vertexColor, instancedBufferAttribute, time, sin, smoothstep, transformNormalToView, normalGeometry, normalize, length, max, min, mix } from 'three/tsl';
+import { vec3, float, positionLocal, positionGeometry, positionWorld, cameraPosition, vertexColor, instancedBufferAttribute, time, sin, smoothstep, transformNormalToView, normalGeometry, normalize, length, max, min, mix, fract } from 'three/tsl';
 import { U, mat, luz } from './mats.js';
 const lin = x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4, L3 = c => c.map(lin); const paso = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // alto de la brizna, matas por m2 y color de cada clase de suelo
-const CLASE = { jardin: [.074, 1.6, [.30, .43, .15]], hierba_verde: [.10, 1, [.34, .42, .18]], suelo_maya: [.085, .95, null], xh_suelo: [.13, .75, null], cen_suelo: [.14, .6, [.26, .33, .13]] };
+const CLASE = { jardin: [.074, 1.6, [.30, .395, .165]], hierba_verde: [.10, 1, [.34, .42, .18]], suelo_maya: [.085, .95, null], xh_suelo: [.13, .75, null], cen_suelo: [.14, .6, [.26, .33, .13]] };
 function mata(q, sem, an = 1) { // q briznas curvadas de dos tramos
   let s = sem; const az = () => (s = (s * 16807) % 2147483647) / 2147483647, P = [], C = [], I = [], N = [];
   for (let k = 0; k < q; k++) { const a = az() * 6.283, r = Math.sqrt(az()) * .40, x = Math.cos(a) * r, z = Math.sin(a) * r, g = az() * 6.283, h = .55 + az() * .6, w = (.0034 + az() * .0030) * an, seca = az() < .07 ? 1 : 0, nx = (az() - .5) * .9, nz = (az() - .5) * .9, cx = Math.cos(g), cz = Math.sin(g), dob = .15 + az() * .5, dx = -cz * dob * h, dz = cx * dob * h, j = P.length / 3, t = .85 + az() * .3;
@@ -20,9 +20,9 @@ export function creaHierba(J, z, calidad = 1) {
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setIndex(new THREE.BufferAttribute(I, 1)); const bvh = new MeshBVH(G), Ix = G.index.array;
   const LADO = 1.6, M = calidad > .7 ? 23 : 15, POR = Math.round((calidad > .7 ? 34 : 16)), N = M * M * POR, R = LADO * M / 2; const A = new Float32Array(N * 16), B = new Float32Array(N * 3), cuantas = new Uint16Array(M * M), alt = new Float32Array(M * M);
   const capa = (geo, N) => { const im = new THREE.InstancedMesh(geo, null, N), col = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); m.name = 'hierba_3d'; const p = positionLocal, h = positionGeometry.y; const ci = instancedBufferAttribute(col), d = length(p.xz.sub(cameraPosition.xz)); const baja = smoothstep(R - 5, R - .8, d).mul(.35);
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); m.name = 'hierba_3d'; const p = positionLocal, h = positionGeometry.y; const ci = instancedBufferAttribute(col), d = length(p.xz.sub(cameraPosition.xz)); const azar = fract(ci.r.mul(4371.7).add(ci.g.mul(913.3))), corte = azar.mul(.62).add(.30).mul(R), baja = smoothstep(corte, corte.add(R * .12), d).mul(.35), aire = smoothstep(R * .25, R * .9, d);   // ralea poco a poco: sin cerco
   const f = p.x.mul(.9).add(p.z.mul(1.3)), s = sin(time.mul(1.9).add(f)).mul(.6).add(sin(time.mul(4.7).add(f.mul(3.1))).mul(.4)).mul(U.viento).mul(.022).mul(h); const q = p.xz.sub(U.jug.xz), dj = max(length(q), .001), emp = smoothstep(.42, .05, dj).mul(smoothstep(.5, .1, p.y.sub(U.jug.y).abs())).mul(h);
-  m.positionNode = p.add(vec3(s.add(q.x.div(dj).mul(emp).mul(.09)), baja.negate().sub(emp.mul(.04)), s.mul(.5).add(q.y.div(dj).mul(emp).mul(.09)))); const c = ci.mul(vertexColor().rgb).mul(1.55); m.colorNode = min(c, vec3(.9)); m.normalNode = transformNormalToView(normalize(normalGeometry.mul(vec3(1, 1, 1))));  m.roughnessNode = float(.8); m.metalnessNode = float(0);
+  m.positionNode = p.add(vec3(s.add(q.x.div(dj).mul(emp).mul(.09)), baja.negate().sub(emp.mul(.04)), s.mul(.5).add(q.y.div(dj).mul(emp).mul(.09)))); const c = ci.mul(mix(vertexColor().rgb.mul(1.55), vec3(1.95), aire)); m.colorNode = min(c, vec3(.9)); m.normalNode = transformNormalToView(normalize(normalGeometry.mul(vec3(1, 1, 1))));  m.roughnessNode = float(.8); m.metalnessNode = float(0);
   if (luz.ao) m.aoNode = luz.ao(); if (luz.rebote) m.emissiveNode = luz.rebote().mul(c);
   im.material = m; im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.layers.set(1); im.name = 'hierba_3d'; J.esc.add(im); return { im, col, n: 0 }; };
   const cerca = capa(mata(calidad > .7 ? 34 : 18, 77), 200 * POR), lejos = capa(mata(calidad > .7 ? 13 : 9, 78, 2.3), N);
