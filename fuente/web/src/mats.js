@@ -1,6 +1,6 @@
 // Materiales: se montan por nombre a partir de datos/mats.json
 import * as THREE from 'three/webgpu';
-import { texture, uv, vec2, vec3, vec4, float, uniform, mix, smoothstep, fract, floor, fwidth, step, normalMap, vertexColor, positionWorld, positionLocal, positionGeometry, time, sin, hash, clamp, max, min, length, dot, normalWorld, cameraPosition, normalize, pow, abs, saturate, normalLocal, attribute, frontFacing, If, Fn } from 'three/tsl';
+import { texture, uv, vec2, vec3, vec4, float, uniform, mix, smoothstep, fract, floor, fwidth, step, normalMap, vertexColor, positionWorld, positionLocal, positionGeometry, time, sin, hash, clamp, max, min, length, dot, normalWorld, normalWorldGeometry, cameraPosition, normalize, pow, abs, saturate, normalLocal, attribute, frontFacing, If, Fn } from 'three/tsl';
 const cache = {}, tl = new THREE.TextureLoader(); export const Q = { aniso: 8, mitad: false };
 const mitad = t => { if (!Q.mitad) return; const i = t.image, c = document.createElement('canvas'); c.width = Math.max(256, i.width >> 1); c.height = Math.max(256, i.height >> 1); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); t.image = c; };
 export const U = { sol: uniform(new THREE.Vector3(0, 1, 0)), solE: uniform(new THREE.Color(1, 1, 1)), viento: uniform(1), mojado: uniform(0), noche: uniform(0), bajo: uniform(0), jug: uniform(new THREE.Vector3()), reb: uniform(1), lamp: uniform(1) };
@@ -26,7 +26,7 @@ export function mat(n, tipo = '') {
   const k = n + tipo; if (M[k]) return M[k]; const d = D[n] || { c: [1, 0, 1], r: 1 }; if (!D[n]) console.warn('material sin definir', n);
   const m = d.tr ? new THREE.MeshSSSNodeMaterial() : d.op ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial(); m.name = n;
   let c = lin(d.c), r = float(d.r ?? .8);
-  if (d.v) c = c.mul(vertexColor().rgb);
+  if (d.v) c = c.mul(n === 'piel' ? mix(vec3(1), vertexColor().rgb, .5) : vertexColor().rgb);
   if (d.al) { const q = texture(tex('ramos.webp', true), vec2(uv().x, uv().y.oneMinus())); c = c.mul(q.rgb.mul(2.1)); m.opacityNode = q.a.sub(.42).div(max(fwidth(q.a), .02)).add(.5).clamp(0, 1); m.alphaTestNode = float(.5); }
   if (d.t) {
     const m0 = vec2(uv().x, uv().y.oneMinus()), p = m0.div(d.m), a = texture(tex(d.t, true), p), b = texture(tex(d.t + '_r'), p);
@@ -37,6 +37,8 @@ export function mat(n, tipo = '') {
     c = c.mul(col); r = r.mul(b.b).clamp(.04, 1);
     if (d.n) m.normalNode = normalRG(b, d.n);
   }
+  if (n === 'piel') { const g = positionGeometry, f = ruido(g.xy.add(g.z).mul(13)), po = ruido(vec2(g.x.add(g.z.mul(.7)), g.y.add(g.z.mul(.4))).mul(74)).g; c = c.mul(mix(vec3(1.27, 1.27, 1.31), vec3(1.17, 1.32, 1.43), smoothstep(.35, .65, f.r))).mul(po.mul(.14).add(.93)); r = float(.44).add(po.mul(.26)).add(f.b.sub(.5).mul(.14)); }
+  if (n === 'blanco') { const q = positionWorld.xz, g = ruido(q.div(7)).r, h = ruido(q.div(1.1)).g; c = mix(c, vec3(.36, .335, .295).mul(g.mul(.5).add(.72)).mul(h.mul(.35).add(.82)), smoothstep(.95, .99, normalWorldGeometry.y).mul(smoothstep(5.6, 6.0, positionWorld.y))); }
   if (n.startsWith('azulejo')) c = c.mul(causticas(positionWorld));
   if (d.tr) { const t = d.tr; m.thicknessColorNode = c.mul(d.v ? vec3(1.25, 1.35, .55) : vec3(1)).mul(t); m.thicknessDistortionNode = float(.25); m.thicknessAmbientNode = float(0); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(2.2); m.thicknessScaleNode = float(1.6); m.side = THREE.DoubleSide; }
   if (n === 'llama') { const w = positionWorld, f = time.mul(7), q = ruido(vec2(w.x.add(w.z).mul(1.9), w.y.mul(1.1).sub(time.mul(.9)))).r, z = abs(dot(normalWorld, normalize(cameraPosition.sub(w)))); m.positionNode = positionLocal.add(vec3(sin(f.add(w.y.mul(9)).add(w.x)), 0, sin(f.mul(.83).add(w.y.mul(11)).add(w.z))).mul(.018)); m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending; m.side = THREE.FrontSide; m.colorNode = vec3(0); m.emissiveNode = mix(vec3(1.5, .28, .03), vec3(2.6, 1.35, .38), smoothstep(.35, .95, z)).mul(pow(z, 1.7)).mul(smoothstep(.18, .75, q.add(z.mul(.35)))).mul(1.5); return M[k] = m; }

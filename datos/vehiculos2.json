@@ -1,0 +1,6 @@
+{
+ "helicoptero":{"largo":11.25,"ancho":2.52,"alto":3.5,"tipo":"aire","puertas_lado":"izquierda","vmax":45,"acel":4.0,"giro_max":0.8,"ruedas":[],"asientos":[[-0.43,-3.5,0.58],[0.43,-3.5,0.58],[-0.54,-2.32,0.58],[0,-2.32,0.58],[0.54,-2.32,0.58]],"volante":[-0.43,-3.88,1.27,0.4],"rotor":[0,-2.15,3.28],"rotorcola":[-0.38,5.0,1.96]},
+ "quad":{"largo":2.22,"ancho":1.25,"alto":1.15,"tipo":"rueda","puertas_lado":"izquierda","vmax":16,"acel":3.5,"giro_max":0.65,"ruedas":[[0.49,-0.66,0.31,0.31,1],[-0.49,-0.66,0.31,0.31,1],[0.49,0.62,0.31,0.31,0],[-0.49,0.62,0.31,0.31,0]],"asientos":[[0,0.3,0.46],[0,0.62,0.48]],"volante":[0,-0.29,1.125,0.68]},
+ "kayak":{"largo":3.7,"ancho":0.89,"alto":0.52,"calado":0.14,"tipo":"agua","puertas_lado":"izquierda","vmax":4,"acel":1.2,"giro_max":0.8,"ruedas":[],"asientos":[[0,0.88,-0.313],[0,-0.5,-0.313]],"volante":[0,0.46,0.407,0.66]},
+ "paracaidas":{"largo":2.76,"ancho":7.39,"alto":5.67,"tipo":"aire","puertas_lado":"izquierda","vmax":12,"acel":2.0,"giro_max":0.6,"ruedas":[],"asientos":[[0,0,-0.95]],"volante":[0,0.1,0.4,0.72]}
+}

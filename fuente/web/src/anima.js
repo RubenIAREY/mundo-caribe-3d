@@ -398,8 +398,34 @@ export class Anima {
     for (const n in w) if (n !== 'andar' && n !== 'correr') lista.push([w[n], this.pose[n]()]);
     let P = null, suma = 0;
     for (const [peso, Pn] of lista) { suma += peso; if (!P) P = Pn; else this.mezcla(P, Pn, peso/suma); }
+    P = this.sobre(P);
     if (this.suelo && P.suelo > .01) this.ajusta(P, P.suelo);
     this.aplica(P);
+  }
+  // ---------- combate: una capa encima de la postura de base.  this.capa = { n, k: 0..1 del gesto, w: peso, mira: inclinacion }
+  sobre(P) {
+    const c = this.capa; if (!c || !(c.w > .001)) return P;
+    const e = this.esc, k = lim(c.k||0), Q2 = this.nueva(); P.q.forEach((q,i) => Q2.q[i].copy(q)); Q2.h.copy(P.h); Q2.suelo = P.suelo; const M = Q2;
+    const ida = (a,b,f) => k < a ? suav(k/a) : k < b ? 1 : 1 - suav((k-b)/(f-b)), pon = (L,x,y,z,puno=1.45) => { const s = this.lado[L].s; this.mano(M, L, new V3(s*x*e, y*e, z*e), new V3(s*.7,-.7,-.4)); this.dedos(M, L, puno); };
+    const alto = P.h.y/e, my = y => y + alto;   // las manos van con la altura de la cadera
+    const guardia = () => { pon('Left', .10, my(1.40), .40); pon('Right', .13, my(1.36), .27); };
+    const n = c.n, mira = c.mira||0;
+    if (n === 'guardia') { this.torso(M, .13, -.30 + .03*Math.sin(this.t*3)); this.cabeza(M, .02, .28); guardia(); }
+    else if (n === 'puno_d' || n === 'puno_i') { const r = n === 'puno_d', x = ida(.38,.5,1); this.torso(M, .13+.10*x, r ? -.30+.95*x : -.30-.35*x); this.cabeza(M, 0, r ? .28-.7*x : .28); guardia(); if (r) pon('Right', mez(.13,-.02,x), my(mez(1.36,1.47,x)), mez(.27,.74,x)); else pon('Left', mez(.10,-.01,x), my(mez(1.40,1.48,x)), mez(.40,.76,x)); }
+    else if (n === 'patada') { const x = ida(.42,.55,1), y = ida(.25,.62,1); this.torso(M, -.32*x, .25*x); this.cabeza(M, .2*x); guardia(); this.pierna(M, 'Right', 1.45*y, 1.6*y*(1-x)+.12, -.3*x, .05); M.suelo = P.suelo*(1-y); }
+    else if (n === 'golpe') { const a = k < .36 ? suav(k/.36) : 1, b = k < .36 ? 0 : k < .6 ? suav((k-.36)/.24) : 1, f = k > .7 ? suav((k-.7)/.3) : 0; this.torso(M, -.12*a+.40*b-.28*f, -.55*a+1.15*b-.6*f); this.cabeza(M, .05, .3*a-.6*b+.3*f); const i = [.30,1.16,.18], arr = [.36,1.80,-.12], fin = [-.20,.98,.52], p = i.map((v,j) => mez(mez(mez(v,arr[j],a), fin[j], b), v, f)); pon('Right', p[0], my(p[1]), p[2], 1.55); pon('Left', mez(.2,.02,b*(1-f)), my(mez(1.2,1.15,b)), .3, .9); }
+    else if (n === 'arma') { this.torso(M, .04, -.05); pon('Right', .25, my(1.02), .20, 1.4); }
+    else if (n === 'larga') { this.torso(M, .05, .12); pon('Right', .19, my(1.04), .16, 1.3); pon('Left', -.02, my(1.16), .42, 1.1); }
+    else if (n === 'apunta1') { const s = Math.sin(mira), q = Math.cos(mira), rt = c.ret||0; this.torso(M, .06-mira*.35-rt*.06, .0); this.cabeza(M, -mira*.5); pon('Right', .035, my(1.44+s*.58+rt*.07), .60*q-rt*.05, 1.4); pon('Left', -.005, my(1.41+s*.55+rt*.05), .56*q-rt*.05, 1.25); }
+    else if (n === 'apunta2') { const s = Math.sin(mira), q = Math.cos(mira), rt = c.ret||0; this.torso(M, .10-mira*.35-rt*.05, .30); this.cabeza(M, -mira*.45+.06, -.22, -.12); pon('Right', .13, my(1.36+s*.26), .33*q-rt*.06, 1.3); pon('Left', -.03, my(1.38+s*.62+rt*.04), .62*q-rt*.05, 1.1); }
+    else if (n === 'recarga') { const x = Math.sin(k*Math.PI*3)*.5+.5; this.torso(M, .12, .1); this.cabeza(M, .35); pon('Right', .12, my(1.22), .30, 1.35); pon('Left', .02, my(mez(1.02,1.18,x)), .32, 1.2); }
+    else if (n === 'golpeado') { const x = ida(.22,.35,1); this.torso(M, -.42*x, .45*x, .12*x); this.cabeza(M, -.35*x, .4*x); pon('Left', .22, my(1.3+.1*x), .22, .6); pon('Right', .26, my(1.2+.15*x), .15, .6); M.h.z -= .06*x; }
+    else if (n === 'esquiva') { const x = ida(.25,.6,1); M.h.y -= .24*x*e; this.torso(M, .55*x, .5*x, -.35*x); this.cabeza(M, -.35*x); for (const L of ['Left','Right']) { const s = this.lado[L].s; this.pierna(M, L, .85*x, 1.25*x, -.4*x, .18*x); } guardia(); }
+    else if (n === 'empuja') { const x = ida(.35,.5,1); this.torso(M, .05+.32*x); this.cabeza(M, -.2*x); for (const L of ['Left','Right']) pon(L, .16, my(mez(1.25,1.38,x)), mez(.25,.68,x), .1); }
+    else if (n === 'manos') { this.torso(M, -.06); for (const L of ['Left','Right']) pon(L, .34, my(1.86+.02*Math.sin(this.t*7)), .08, .05); }
+    else if (n === 'forcejeo') { const x = Math.sin(this.t*15), y = Math.cos(this.t*13); this.torso(M, -.25+.2*y, .45*x, .2*y); this.cabeza(M, -.2, -.3*x); pon('Left', .16, my(1.20+.16*x), .48+.10*y, .5); pon('Right', .16, my(1.20-.16*x), .48-.10*y, .5); for (const L of ['Left','Right']) { const s = this.lado[L].s; this.pierna(M, L, .55+.55*s*x, .9-.4*s*y, .4, .12); } M.suelo = 0; }
+    else if (n === 'cae') { const x = lim(k*1.25), q = x*x*(1.6-.6*x), g = suav(k*1.1); M.suelo = P.suelo*(1-g); M.h.set(P.h.x, mez(P.h.y, -.945*e+.13, q), P.h.z-.35*g*e); this.g(M, 'Hips', rx(-1.5*q)); this.torso(M, .22*Math.sin(Math.min(1,k*1.4)*Math.PI), .15*g); this.cabeza(M, .30*(1-g)+.05, .35*g); for (const L of ['Left','Right']) { const s = this.lado[L].s; this.pierna(M, L, .30*Math.sin(k*Math.PI)+(s>0?.22:.03)*g, (s>0?.55:.10)*g, .35*g, .16*g); this.brazo(M, L, mez(1.2,.55,g), .25*(1-g), .35*g, .35); } }
+    return this.mezcla(P, Q2, lim(c.w));
   }
   // los pies siguen el terreno
   ajusta(P, g) {
