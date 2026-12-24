@@ -1,0 +1,42 @@
+// Personaje: capsula contra las mallas de choque, camara en tercera (o primera) persona, nadar y bucear
+import * as THREE from 'three/webgpu'; import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3(), seg = new THREE.Line3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+export class Choques {
+  constructor(geos) { let n = 0, m = 0; for (const g of geos) { n += g.attributes.position.count; m += g.index.count; } const P = new Float32Array(n * 3), I = new Uint32Array(m); let a = 0, b = 0; for (const g of geos) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { P[(a + i) * 3] = q.getX(i); P[(a + i) * 3 + 1] = q.getY(i); P[(a + i) * 3 + 2] = q.getZ(i); } for (let i = 0; i < g.index.count; i++) I[b + i] = g.index.getX(i) + a; a += q.count; b += g.index.count; }
+    this.g = new THREE.BufferGeometry(); this.g.setAttribute('position', new THREE.BufferAttribute(P, 3)); this.g.setIndex(new THREE.BufferAttribute(I, 1)); this.bvh = this.g.boundsTree = new MeshBVH(this.g); this.r = new THREE.Ray(); }
+  rayo(o, d, l) { this.r.origin.copy(o); this.r.direction.copy(d); const h = this.bvh.raycastFirst(this.r, THREE.DoubleSide); return h && h.distance < l ? h : null; }
+  suelo(x, y, z, l = 6) { const h = this.rayo(v.set(x, y, z), w.set(0, -1, 0), l); return h ? h.point.y : null; }
+  capsula(p, r, h) { // p: pies. Devuelve el empuje aplicado
+    seg.start.set(p.x, p.y + r, p.z); seg.end.set(p.x, p.y + h - r, p.z); box.makeEmpty(); box.expandByPoint(seg.start); box.expandByPoint(seg.end); box.min.addScalar(-r); box.max.addScalar(r); const s0 = seg.start.clone();
+    this.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(box), intersectsTriangle: t => { const d = t.closestPointToSegment(seg, t1, t2); if (d < r) { const k = r - d, n = t2.sub(t1); if (n.lengthSq() < 1e-10) return; n.normalize(); seg.start.addScaledVector(n, k); seg.end.addScaledVector(n, k); } } }); return seg.start.clone().sub(s0); }
+}
+export class Jugador {
+  constructor(cam, dom, ch, aguas) { Object.assign(this, { cam, ch, aguas, p: new THREE.Vector3(80, 3.1, -182), vel: new THREE.Vector3(), yaw: -Math.PI / 2, pitch: -.12, dist: 3.6, rumbo: 0, suelo: true, t: {}, tac: { x: 0, y: 0 }, primera: false, estado: 'quieto', bloq: false, libre: null, camD: 3.6, aire: 0 }); this.cuerpo = new THREE.Group();
+    addEventListener('keydown', e => { if (e.repeat) return; this.t[e.code] = 1; if (e.code === 'KeyV') this.primera = !this.primera; if (e.code === 'KeyB') this.bailar = !this.bailar; }); addEventListener('keyup', e => { this.t[e.code] = 0; }); addEventListener('blur', () => { this.t = {}; });
+    dom.addEventListener('click', () => { if (!matchMedia('(pointer:coarse)').matches) dom.requestPointerLock?.()?.catch?.(() => { }); }); dom.addEventListener('mousemove', e => { if (document.pointerLockElement === dom || e.buttons & 1) this.gira(e.movementX, e.movementY); }); dom.addEventListener('wheel', e => { this.dist = Math.min(9, Math.max(1.6, this.dist * (1 + Math.sign(e.deltaY) * .1))); }, { passive: true }); }
+  gira(x, y) { this.yaw -= x * .0024; this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch - y * .0021)); }
+  agua(p) { for (const a of this.aguas) { const h = a.en(p.x, p.z); if (h !== null) return h; } return null; }
+  paso(dt) {
+    const T = this.t; let x = (T.KeyD || T.ArrowRight ? 1 : 0) - (T.KeyA || T.ArrowLeft ? 1 : 0) + this.tac.x, y = (T.KeyW || T.ArrowUp ? 1 : 0) - (T.KeyS || T.ArrowDown ? 1 : 0) + this.tac.y; const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; } const mv = Math.min(1, L); if (mv > .1) this.bailar = false;
+    const h = this.agua(this.p), hondo = h === null ? -9 : h - this.p.y, nada = hondo > 1.32, corre = T.ShiftLeft || T.ShiftRight || this.corre; const vm = nada ? (corre ? 2.2 : 1.35) : hondo > .45 ? 1.0 : corre ? 5.0 : 1.55;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); v.set(x * c - y * s, 0, -x * s - y * c).multiplyScalar(vm); const ac = this.suelo || nada ? 1 - Math.exp(-dt * (nada ? 3 : 11)) : 1 - Math.exp(-dt * 2);
+    this.vel.x += (v.x - this.vel.x) * ac; this.vel.z += (v.z - this.vel.z) * ac;
+    if (nada) { let vy = 0; if (T.Space || this.salta) vy = 1.3; else if (T.KeyC || T.ControlLeft || this.baja) vy = -1.3; else if (mv > .1 && this.pitch < -.45) vy = Math.sin(this.pitch) * vm; const sup = h - 1.30; if (vy < 0) this.buzo = true; else if (this.p.y > sup - .2) this.buzo = false; else if (!vy && !this.buzo) vy = 1.05; if (vy <= 0 && this.p.y > sup - .35 && !(vy < 0)) vy = (sup - this.p.y) * 3; else if (vy > 0 && (T.Space || this.salta) && this.p.y > sup) { vy = 0; const b = this.ch.suelo(this.p.x - s * .75, this.p.y + 2.3, this.p.z - c * .75, 2.1); if (b !== null && b > h - .2 && mv > .1) { this.p.set(this.p.x - s * .75, b + .02, this.p.z - c * .75); this.vel.y = 0; vy = 0; } } this.vel.y += (vy - this.vel.y) * (1 - Math.exp(-dt * 5)); this.suelo = false; }
+    else { this.buzo = false; if ((T.Space || this.salta) && this.suelo) { this.vel.y = 4.6; this.suelo = false; } this.vel.y -= 11.5 * dt * (hondo > .5 ? .5 : 1); }
+    const n = Math.max(1, Math.ceil(this.vel.length() * dt / .12)); let toca = false;
+    for (let i = 0; i < n; i++) { this.p.addScaledVector(this.vel, dt / n); const e = this.ch.capsula(this.p, .27, 1.72); if (!nada && e.y > 1e-5 && e.y > Math.hypot(e.x, e.z) * 1.05) e.set(0, e.lengthSq() / e.y, 0); this.p.add(e); if (e.y > 1e-5 && e.y > Math.hypot(e.x, e.z) * .6) { toca = true; if (this.vel.y < 0) this.vel.y = 0; } else if (e.lengthSq() > 1e-10) { const nn = e.clone().normalize(), k = this.vel.dot(nn); if (k < 0 && Math.abs(nn.y) < .7) this.vel.addScaledVector(nn, -k); } }
+    if (!nada) { const g = this.ch.suelo(this.p.x, this.p.y + .5, this.p.z, .5 + (this.suelo && this.vel.y <= 0 ? .38 : .04)); if (g !== null && this.vel.y <= .1 && g - this.p.y < .42) { this.p.y += (g - this.p.y) * (g > this.p.y ? Math.min(1, dt * 14) : 1); toca = true; this.vel.y = Math.max(0, this.vel.y); if (Math.abs(g - this.p.y) < .02) this.vel.y = 0; } }
+    this.suelo = toca && !nada; this.aire = this.suelo ? 0 : this.aire + dt; if (this.p.y < (this.fondo ?? -30)) { this.p.copy(this.ini); this.vel.set(0, 0, 0); }
+    const vh = Math.hypot(this.vel.x, this.vel.z); if (mv > .1 && vh > .2) { const r = Math.atan2(this.vel.x, this.vel.z); let d = r - this.rumbo; d = Math.atan2(Math.sin(d), Math.cos(d)); this.giro = d * 9; this.rumbo += d * (1 - Math.exp(-dt * 9)); } else this.giro = 0;
+    this.vh = vh; this.hondo = hondo; this.estado = nada ? (this.p.y < h - 1.75 ? 'bucear' : vh > .3 ? 'nadar' : 'flotar') : !this.suelo && this.aire > .12 ? (this.vel.y > .5 ? 'saltar' : 'caer') : vh < .15 ? (this.bailar ? 'bailar' : 'quieto') : vh > 2.6 ? 'correr' : 'andar';
+    this.cuerpo.position.copy(this.p); this.cuerpo.rotation.y = this.rumbo;
+  }
+  camara(dt) {
+    if (this.libre) { this.cam.position.copy(this.libre[0]); this.cam.lookAt(this.libre[1]); return; }
+    const mo = this.monta, alto = mo ? (this.primera ? 1.12 : mo.t === 'lancha' ? 2.35 : 1.35) : this.asiento ? (this.asiento.t === 'tumbado' ? .55 : 1.2) : this.estado === 'nadar' || this.estado === 'bucear' || this.estado === 'flotar' ? 1.45 : 1.55; w.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); const o = new THREE.Vector3(this.p.x, this.p.y + alto, this.p.z), lat = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    this.cuerpo.visible = !this.primera; if (this.primera) { this.cam.position.copy(o).addScaledVector(UP, .08); this.cam.lookAt(t1.copy(this.cam.position).add(w)); return; }
+    const dir = w.clone().negate(); const f = dir.clone(); o.addScaledVector(lat, mo ? 0 : .32); const g = this.ch.rayo(o, f, this.dist + .3); const obj = g ? Math.max(.5, g.distance - .25) : this.dist; this.camD += (obj - this.camD) * (obj < this.camD ? 1 : 1 - Math.exp(-dt * 4)); this.cam.position.copy(o).addScaledVector(f, this.camD); this.cam.lookAt(o); if (this.camD < .8) this.cuerpo.visible = false;
+  }
+}
+export const enPoligono = (P, x, y) => { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) d = !d; return d; };

@@ -1,0 +1,4 @@
+// Empaqueta el juego (web/src -> web/app).  node monta.mjs
+import { build } from 'esbuild'; import { writeFileSync } from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const R = path.dirname(fileURLToPath(import.meta.url));
+const r = await build({ metafile: true, absWorkingDir: R, entryPoints: ['src/main.js'], bundle: true, splitting: true, format: 'esm', outdir: 'app', minify: !process.argv.includes('--claro'), target: 'es2022', logLevel: 'warning', plugins: [{ name: 'un-solo-three', setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: path.join(R, 'node_modules/three/build/three.webgpu.js') })); } }] }); writeFileSync(path.join(R, 'app/lista.txt'), Object.keys(r.metafile.outputs).map(f => path.basename(f)).join('\n') + '\n'); console.log('montado');

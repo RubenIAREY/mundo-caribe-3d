@@ -1,0 +1,2 @@
+{ "max": 10, "nota": "Cada avatar es un GLB con el esqueleto de personaje.glb (mismos nombres de hueso). Añade una línea por persona.",
+  "avatares": [ { "id": "neutro", "nombre": "Visitante", "glb": "personaje" }, { "id": "visitante2", "nombre": "Visitante 2", "glb": "gente1" }, { "id": "visitante3", "nombre": "Visitante 3", "glb": "gente2" } ] }
