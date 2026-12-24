@@ -1,5 +1,5 @@
-"""Prueba en el juego sin tocar ningun archivo: el navegador recibe los GLB de nuevo5 en lugar de los actuales.
-py -X utf8 blender/personas5/juego.py <carpeta temporal>   (con el servidor 8800 encendido)"""
+"""Prueba en el juego sin tocar ningun archivo: el navegador recibe los GLB de nuevo6 en lugar de los actuales.
+py -X utf8 blender/personas6/juego.py <carpeta temporal>   (con el servidor 8800 encendido)"""
 import os,sys
 from playwright.sync_api import sync_playwright
 from PIL import Image,ImageDraw,ImageFont
@@ -12,7 +12,7 @@ with sync_playwright() as p:
         g=b.new_page(viewport=dict(width=1200,height=800)); err=[]
         g.on('pageerror',lambda e:err.append(str(e)[:200])); g.on('console',lambda m:err.append(m.text[:200]) if m.type=='error' else None)
         for viejo,nuevo in T.items():
-            g.route(f'**/glb/{viejo}.glb*',lambda r,q,n=nuevo:r.fulfill(path=os.path.join(R,'web','glb','nuevo5',n+'.glb'),content_type='model/gltf-binary'))
+            g.route(f'**/glb/{viejo}.glb*',lambda r,q,n=nuevo:r.fulfill(path=os.path.join(R,'web','glb','nuevo6',n+'.glb'),content_type='model/gltf-binary'))
         g.goto('http://localhost:8800/?z=hotel&h=11'); g.wait_for_function('window.J&&J.listo',timeout=120000); g.wait_for_timeout(2500)
         for clip in ('quieto','sentado','correr'):
             g.evaluate("""(clip)=>{const j=J.jug,T=J.THREE; if(!window.base){window.base=j.p.clone(); window.rb=j.rumbo;} const b=window.base,f=new T.Vector3(Math.sin(rb),0,Math.cos(rb)),l=new T.Vector3(f.z,0,-f.x);
@@ -24,4 +24,4 @@ with sync_playwright() as p:
 W,H=Image.open(fotos[0][0]).size; C=Image.new('RGB',(W*3,(H+30)*2),(18,18,20)); D=ImageDraw.Draw(C); f=ImageFont.truetype('arial.ttf',20)
 for i,(r,tx) in enumerate(fotos):
     x,y=(i%3)*W,(i//3)*(H+30); D.text((x+8,y+5),tx,font=f,fill=(255,200,80)); C.paste(Image.open(r).convert('RGB'),(x,y+30))
-C.save(os.path.join(R,'_capturas','personas5_juego.jpg'),quality=90)
+C.save(os.path.join(R,'_capturas','personas6_juego.jpg'),quality=90)

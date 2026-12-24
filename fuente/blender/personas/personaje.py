@@ -1,6 +1,6 @@
 """Personas v3 (pelo por mechones, ropa con pliegues y detalle, miembros anatomicos, calzado; policia, contrabandista y vestido).
-blender -b --factory-startup -P blender/personas5/personaje.py [-- solo=personaje,gente3]
-Sale en web/glb/nuevo5/. Mismo esqueleto (huesos, orden y reposo) y formato que personas2.
+blender -b --factory-startup -P blender/personas6/personaje.py [-- solo=personaje,gente3]
+Sale en web/glb/nuevo6/. Mismo esqueleto (huesos, orden y reposo) y formato que personas2.
 Cabeza, orejas, ojos y manos vienen de personas2; el resto esta en pelo.py, ropa.py, miembros.py y calzado.py."""
 import bpy,sys,os,math,random
 sys.dont_write_bytecode=True
@@ -14,7 +14,7 @@ import pelo,ropa,miembros,calzado
 
 # ---------------------------------------------------------------- persona
 BASE=dict(altura=1.75,genero='h',complexion=1.0,piel=(.72,.52,.42),pelo=(.09,.06,.045),iris=(.23,.14,.07),
-    camiseta='camiseta',pantalon='pantalon',color_camiseta=None,color_pantalon=None,detalle=True,semilla=3,
+    camiseta='camiseta',pantalon='pantalon',color_camiseta=None,color_pantalon=None,detalle=True,semilla=3,rizado=False,
     ropa='playa',peinado='corto',gorra=False,gafas=False)
 DEDOS=('Thumb','Index','Middle','Ring','Pinky')
 
@@ -42,15 +42,18 @@ def persona(nombre,**kw):
     def grad(f,V,e=.0015):
         g=np.stack([f(V+np.eye(3)[i]*e)-f(V-np.eye(3)[i]*e) for i in range(3)],1)
         return g/np.maximum(nrm(g),1e-12)[:,None]
-    def pon(V,T,m,peso,col=None,suave=True,normales=None,destino=None):
+    def pon(V,T,m,peso,col=None,suave=True,normales=None,destino=None,uv=None):
         Md,Pd,Nd=destino or (M,PESOS,NORM)
         if not len(T): return
         if os.environ.get("DBG"): print("P",m,len(T),np.round(np.array(V)[np.unique(T)].mean(0),3))
+        if m=='pelo' and uv is None:   # cejas, pestanas y barba: zona opaca (columna 0) de la textura del pelo
+            V_=np.asarray(V,float); uv=np.stack([.0625+.3*V_[:,0]+.02*V_[:,1],.5+1.2*(V_[:,2]-1.62)],1)
         u=np.unique(T); mp=-np.ones(len(V),int); mp[u]=np.arange(len(u)); V=np.array(V)[u]; T=mp[T]
         cols=None
         if col is not None: cols=[tuple(c) for c in (col[u] if isinstance(col,np.ndarray) else [col]*len(V))]
         W=peso(V)
-        Md.malla((V*esc).tolist(),np.asarray(T).tolist(),m,suave=suave,cols=cols); Pd.extend(W)
+        U=None if uv is None else [tuple(map(float,q)) for q in np.asarray(uv)[u]]
+        Md.malla((V*esc).tolist(),np.asarray(T).tolist(),m,suave=suave,cols=cols,uvs=U); Pd.extend(W)
         N=np.zeros((len(V),3))
         if normales is not None:
             idx=u<len(normales); N[idx]=normales[u[idx]]
@@ -431,7 +434,9 @@ def persona(nombre,**kw):
             xs.append(s*x); zs.append(z); dirs.append(np.array((s*math.cos(ang),0,math.sin(ang))))
         ys=sup_v(xs,zs); pts=np.array(list(zip(xs,ys,zs)))
         dr=np.array(dirs); l_=np.array([rnd.uniform(.0048,.0078) for _ in range(n)])*(1 if hd else 1.5)
-        tips=pts+dr*l_[:,None]; tips[:,1]=sup_v(tips[:,0],tips[:,2])-.0009
+        tips=pts+dr*l_[:,None]
+        if not hd: tips[:,0]=np.clip(tips[:,0],-.0515,.0515)
+        tips[:,1]=np.minimum(sup_v(tips[:,0],tips[:,2])-.0009,pts[:,1]+.004)
         Nn=grad(campo_cabeza,pts,.001)
         V=[];T=[];NN=[]
         for i in range(n):
@@ -450,7 +455,7 @@ def persona(nombre,**kw):
     elif ropa_=='policia':
         ropa.camisa_uniforme(Cx,'policia_celeste'); sup=ropa.pantalon_largo(Cx,'policia_tela',zf=.135,ancho=.98); ropa.cinturon_policia(Cx,sup)
     elif ropa_=='contra':
-        st=ropa.torso(Cx,p['camiseta'],fuerza=.8,abajo=.965,tris=(3000,520),metido=True)[0]; ropa.chaleco(Cx,'cuero_marron'); ropa.panuelo(Cx,'tela_granate',st)
+        st=ropa.torso(Cx,p['camiseta'],fuerza=.45,abajo=.965,tris=(3000,520),metido=True)[0]; ropa.chaleco(Cx,'cuero_marron'); ropa.panuelo(Cx,'tela_granate',st)
         sup=ropa.pantalon_largo(Cx,p['pantalon'],zf=.205,ancho=1.10,bolsillos=True); ropa.cintura(Cx,sup,.992,'cuero_marron',Cx.cuerpo,.042,.009,trabillas=False,boton=False,hebilla=True)
     elif ropa_=='vestido':
         ropa.vestido(Cx,p['camiseta'])
@@ -555,7 +560,7 @@ def persona(nombre,**kw):
     for Md in(M,G2[0]):
         for i,f in enumerate(Md.f): cuenta[Md.mats[Md.m[i]]]=cuenta.get(Md.mats[Md.m[i]],0)+len(f)-2
     print('TRIS',nombre,sum(cuenta.values()),cuenta)
-    if sum(cuenta.values())>(26000 if hd else 9000): print('Error PRESUPUESTO',nombre,sum(cuenta.values()))
+    if sum(cuenta.values())>(27000 if hd else 9500): print('Error PRESUPUESTO',nombre,sum(cuenta.values()))
     o=M.objeto()
     assert len(o.data.vertices)==len(NORM)
     o.data.normals_split_custom_set_from_vertices(NORM)
@@ -595,7 +600,7 @@ def persona(nombre,**kw):
 PERSONAS={
  'personaje':dict(cara=dict(ancho=.99,mand=1.02,menton=1.02,edad=.2),peinado='corto'),
  'gente1':dict(cara=dict(ancho=.93,mand=.84,menton=.84,nariz=.84,proy=.90,punta=.0025,labios=1.32,boca=1.0,ojos=1.17,incl=.0011,sep=.0008,ceja=.82,arco=1.2,pomulo=1.03,edad=.05),genero='m',altura=1.65,detalle=False,peinado='largo',piel=(.80,.60,.48),pelo=(.19,.10,.05),camiseta='tela_coral',pantalon='tela_azul',semilla=11),
- 'gente2':dict(cara=dict(ancho=1.08,mand=1.20,menton=1.04,nariz=1.34,punta=-.001,labios=1.26,boca=1.10,ojos=.90,sep=.0016,ceja=1.25,arco=.55,ceno=1.0,edad=.45,barba=True),altura=1.80,complexion=1.14,detalle=False,peinado='corto',piel=(.52,.35,.25),pelo=(.035,.028,.025),camiseta='tela_petroleo',pantalon='tela_gris',semilla=7),
+ 'gente2':dict(cara=dict(ancho=1.08,mand=1.20,menton=1.04,nariz=1.34,punta=-.001,labios=1.26,boca=1.10,ojos=.90,sep=.0016,ceja=1.25,arco=.55,ceno=1.0,edad=.45,barba=True),altura=1.80,complexion=1.14,detalle=False,peinado='corto',rizado=True,piel=(.52,.35,.25),pelo=(.035,.028,.025),camiseta='tela_petroleo',pantalon='tela_gris',semilla=7),
  'gente3':dict(cara=dict(ancho=1.02,mand=1.15,menton=1.24,nariz=.88,proy=1.18,boca=.92,labios=.62,ojos=.83,ceja=1.0,arco=.6,ceno=.8,pomulo=1.05,edad=.72),altura=1.78,complexion=1.06,detalle=False,ropa='policia',peinado='corto',gorra=True,gafas=True,piel=(.70,.50,.38),pelo=(.06,.045,.035),semilla=21),
  'gente4':dict(cara=dict(ancho=.90,mand=.90,menton=.94,nariz=1.04,proy=1.38,giba=1.0,punta=-.0032,boca=.96,labios=.78,ojos=.85,sep=-.0018,incl=-.0012,ceja=1.15,arco=.7,ceno=.5,pomulo=1.09,edad=1.0),altura=1.76,complexion=1.08,detalle=False,ropa='contra',peinado='medio',pantalon='tela_caqui',mat_bota='cuero_marron',piel=(.66,.46,.34),pelo=(.12,.075,.045),color_camiseta=(.78,.70,.56),semilla=31),
  'gente5':dict(cara=dict(ancho=1.06,mand=.98,menton=.88,nariz=1.18,proy=.80,punta=.001,boca=.88,labios=1.20,ojos=1.04,sep=.0016,incl=.0015,ceja=1.0,arco=.75,pomulo=1.10,edad=.3),genero='m',altura=1.68,detalle=False,ropa='vestido',peinado='coleta',piel=(.72,.52,.40),pelo=(.14,.075,.035),color_camiseta=(.93,.72,.36),semilla=41),
@@ -603,8 +608,8 @@ PERSONAS={
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     solo=next((a.split('=')[1].split(',') for a in args if a.startswith('solo=')),None)
-    os.makedirs(os.path.join(RAIZ,'web','glb','nuevo5'),exist_ok=True)
+    os.makedirs(os.path.join(RAIZ,'web','glb','nuevo6'),exist_ok=True)
     for nombre,par in PERSONAS.items():
         if solo and nombre not in solo: continue
         limpia(); ao,o,extra=persona(nombre,**par)
-        exporta([ao,o]+extra,os.path.join(RAIZ,'web','glb','nuevo5',nombre+'.glb'),export_skins=True,export_extras=True)
+        exporta([ao,o]+extra,os.path.join(RAIZ,'web','glb','nuevo6',nombre+'.glb'),export_skins=True,export_extras=True)

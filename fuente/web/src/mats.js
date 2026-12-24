@@ -26,7 +26,7 @@ export function viento(tipo) {
 }
 export function mat(n, tipo = '') {
   const k = n + tipo; if (M[k]) return M[k]; const d = D[n] || { c: [1, 0, 1], r: 1 }; if (!D[n]) console.warn('material sin definir', n);
-  const m = d.tr ? new THREE.MeshSSSNodeMaterial() : d.op ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial(); m.name = n;
+  const m = d.tr ? new THREE.MeshSSSNodeMaterial() : d.op || n === 'pelo' ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial(); m.name = n;
   let c = lin(d.c), r = float(d.r ?? .8);
   if (d.v) c = c.mul(n === 'piel' ? mix(vec3(1), vertexColor().rgb, .5) : vertexColor().rgb);
   if (d.al) { const q = texture(tex('ramos.webp', true), vec2(uv().x, uv().y.oneMinus())); c = c.mul(q.rgb.mul(2.1)); m.opacityNode = q.a.sub(.42).div(max(fwidth(q.a), .02)).add(.5).clamp(0, 1); m.alphaTestNode = float(.5); }
@@ -47,7 +47,12 @@ export function mat(n, tipo = '') {
   if (TELA.test(n)) { const g = positionGeometry, y = g.y, a = g.x.add(g.z.mul(.55)), b = g.z.sub(g.x.mul(.45)), w1 = sin(a.mul(13).add(y.mul(7))), w2 = sin(b.mul(17).sub(y.mul(11)).add(1.3));
     const p1 = sin(y.mul(46).add(a.mul(17)).add(w1.mul(1.7))).mul(.5).add(.5), p2 = sin(y.mul(27).sub(a.mul(24)).add(w2.mul(1.4))).mul(.5).add(.5), z1 = smoothstep(-.35, .8, w2), z2 = smoothstep(-.2, .9, w1); const cint = n === 'camiseta' || n === 'policia_celeste' ? smoothstep(1.32, 1.02, y).mul(.75).add(.25) : float(.7);
     const rh = p1.mul(p1).mul(z1).mul(.6).add(p2.mul(p2).mul(z2).mul(.6)).mul(cint), lz = smoothstep(14, 5, length(cameraPosition.sub(positionWorld))); const R0 = relieve(rh.mul(.0052).mul(lz)); m.normalNode = m.normalNode ? normalize(m.normalNode.add(R0.sub(normalView))) : R0; c = c.mul(mix(float(.86), float(1.05), rh)); r = max(r, float(.72)); }
-  if (n === 'pelo') { const g = positionGeometry, ng = abs(normalGeometry), lado = smoothstep(.45, .75, ng.x), h1 = ruido(vec2(g.x.mul(15), g.z.mul(.9).add(g.y.mul(.5)))).g, h2 = ruido(vec2(g.z.mul(13).add(g.y.mul(5)), g.y.mul(1.1))).g, h3 = ruido(vec2(g.x.mul(37).add(g.z.mul(21)), g.y.mul(2))).r, h = mix(h1, h2, lado).mul(.7).add(h3.mul(.3)); c = c.mul(smoothstep(.28, .72, h).mul(1.5).add(.42)); r = mix(float(.78), float(.40), smoothstep(.35, .7, h)); m.normalNode = relieve(h.mul(.0011)); }
+  // pelo en tarjetas: RGB = claro y oscuro de cada hebra, alfa = hebras (web/tex/nuevo_pelo, columnas; la 0 es opaca)
+  if (n === 'pelo') { const st = vec2(uv().x, uv().y.oneMinus()), q = texture(tex('nuevo_pelo/mechones'), st).bias(float(-1)), px = st.mul(1024), dx = dFdx(px), dy = dFdy(px);
+    const al = q.a.mul(min(dot(dx, dx), dot(dy, dy)).max(1).log2().mul(.5 * .25).clamp(0, .6).add(1));   // de lejos las hebras finas no se evaporan
+    c = c.add(vec3(.012, .010, .008)).mul(q.r.mul(2.0).add(.45)).mul(vertexColor().rgb.mul(.7).add(.3)); r = float(.60).sub(q.r.mul(.22)); m.side = THREE.DoubleSide;
+    m.opacityNode = al.sub(.36).div(max(fwidth(al), .02)).add(.5).clamp(0, 1); m.alphaTestNode = float(.5); m.maskShadowNode = q.a.greaterThan(.3);
+    m.anisotropyNode = vec2(.85, 0); m.specularIntensityNode = smoothstep(.15, .75, dot(normalWorldGeometry, normalize(cameraPosition.sub(positionWorld)))).mul(.62); }   // brillo alargado a lo largo de la cabellera
   if (n === 'blanco') { const q = positionWorld.xz, g = ruido(q.div(7)).r, h = ruido(q.div(1.1)).g; c = mix(c, vec3(.36, .335, .295).mul(g.mul(.5).add(.72)).mul(h.mul(.35).add(.82)), smoothstep(.95, .99, normalWorldGeometry.y).mul(smoothstep(5.6, 6.0, positionWorld.y))); }
   // fachadas: chorretones de lluvia, base manchada y tono desigual, para que no parezcan recien pintadas
   if (FACH.test(n)) { const w = positionWorld, u = w.x.add(w.z.mul(.83)), ver = smoothstep(.55, .2, abs(normalWorldGeometry.y)), ch = ruido(vec2(u.div(1.9), w.y.div(17))).r, cg = ruido(vec2(u.div(.43), w.y.div(6))).g, gr = ruido(vec2(u.div(11), w.y.div(9))).b, pie = smoothstep(1.3, 0, w.y.sub(3)).mul(smoothstep(-.6, 0, w.y.sub(3))); const su = smoothstep(.52, .74, ch.mul(.65).add(cg.mul(.35))).mul(n === 'blanco' ? .30 : .20).add(pie.mul(cg.mul(.5).add(.2)).mul(.34)).mul(ver); c = c.mul(mix(vec3(1), vec3(.62, .57, .48), su)).mul(mix(float(1), gr.mul(.26).add(.87), ver)); r = r.add(su.mul(.1)); }
@@ -57,7 +62,7 @@ export function mat(n, tipo = '') {
   if (tipo) { m.positionNode = viento(tipo); const v = hash(floor(positionWorld.x.mul(.23)).add(floor(positionWorld.z.mul(.23)).mul(91))); }
   m.colorNode = min(c, vec3(.92)); m.roughnessNode = r; m.metalnessNode = float(d.me || 0);
   if (d.e) m.emissiveNode = vec3(...d.e).mul(mix(float(.6), float(5), U.noche));
-  if (d.op) { m.transparent = true; const f = pow(float(1).sub(abs(dot(normalWorld, normalize(cameraPosition.sub(positionWorld))))), 4); m.opacityNode = mix(float(d.op), float(.95), f); m.depthWrite = false; m.side = n === 'vidrio' ? THREE.DoubleSide : THREE.FrontSide; }
+  if (d.op) { m.transparent = true; m.forceSinglePass = true; const f = pow(float(1).sub(abs(dot(normalWorld, normalize(cameraPosition.sub(positionWorld))))), 4); m.opacityNode = mix(float(d.op), float(.95), f); m.depthWrite = false; m.side = n === 'vidrio' ? THREE.DoubleSide : THREE.FrontSide; }
   const hondo = n === 'hoja' ? smoothstep(.012, .045, vertexColor().g) : null; if (hondo) m.roughnessNode = mix(float(1), m.roughnessNode, hondo);
   if (luz.ao) m.aoNode = hondo ? luz.ao().mul(hondo) : d.al ? max(luz.ao(), .55) : luz.ao(); if (luz.rebote && !d.op) m.emissiveNode = (m.emissiveNode ? m.emissiveNode : vec3(0)).add(luz.rebote().mul(c));
   return M[k] = m;

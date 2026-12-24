@@ -1,5 +1,5 @@
 """Retratos de estudio de los GLB de una carpeta, con los materiales como en el juego.
-blender -b --factory-startup -P blender/personas5/r5.py -- salida=<carpeta> [dir=nuevo5] [personaje ...] [vistas] [pose=sentado|correr|brazos]"""
+blender -b --factory-startup -P blender/personas6/r5.py -- salida=<carpeta> [dir=nuevo6] [personaje ...] [vistas] [pose=sentado|correr|brazos]"""
 import bpy,os,sys,math
 sys.dont_write_bytecode=True
 from mathutils import Matrix
@@ -14,7 +14,7 @@ CAM=dict(nape=((-.12,.75,1.62),(0,.06,1.43),110,600,500), zoom=((.42,-.62,1.63),
 POSES=dict(sentado={'UpLeg':(-88,'X'),'Leg':(88,'X')},brazos={'Arm':(-105,'Y')},correr={'UpLeg':(-55,'X',28),'Leg':(55,'X',95),'Arm':(40,'X',-40),'ForeArm':(-70,'X',-70)})
 nombres=[a for a in args if a.startswith(('personaje','gente'))]; vistas=[a for a in args if a in CAM]
 for n in nombres:
-    limpia(); bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ,'web','glb',ar.get('dir','nuevo5'),n+'.glb'))
+    limpia(); bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ,'web','glb',ar.get('dir','nuevo6'),n+'.glb'))
     col={}; k=1.0
     for o in bpy.context.scene.objects:
         if 'colores' in o: col={a:list(v) for a,v in o['colores'].items()}

@@ -207,19 +207,19 @@ def camisa_uniforme(c,m):
         disco(c,sup,(s*.094,.011,1.7),(0,0,-1),.0055,'plastico_negro',w,.009)
 
 def chaleco(c,m):
-    J=c.J; SX=c.SX; f=campo_camisa(c,.02,.30,.018,metido=True)
+    J=c.J; SX=c.SX; f=campo_camisa(c,.02,.30,.015,metido=True)
     V,T=redes(f,(-.30,-.20,.96),(.30,.20,1.53),.0080 if not c.hd else .005)
-    V,T=reduce(V,T,310 if not c.hd else 2400,1)
+    V,T=reduce(V,T,1500 if not c.hd else 3000,1)
     def g(V):
         x,y,z=V[:,0],V[:,1],V[:,2]
         g_=1.012-z
         r=np.sqrt(x*x+(y-.008)**2); g_=np.maximum(g_,np.where(z>1.40,.082-r,-1))
         g_=np.maximum(g_,np.where(y<0,(.032+np.maximum(0,z-1.22)*.22+np.maximum(0,1.09-z)*.16)-np.abs(x),-1))
-        sisa=np.sqrt(((np.abs(x)-(SX+.040))*1.0)**2+(np.maximum(0,np.abs(z-1.335)-.030))**2)
+        sisa=np.sqrt(((np.abs(x)-(SX+.028))*1.0)**2+(np.maximum(0,np.abs(z-1.335)-.030))**2)
         g_=np.maximum(g_,np.where(z>1.22,.064-sisa,-1))
         g_=np.maximum(g_,np.abs(x)-(SX+.010)-np.where(z<1.27,.08,0))
         return g_
-    V,T=recorta(V,T,g); V=suaviza_borde(V,T,8); sup=Sup(V,T); w=peso_prenda(c,f,V,T,6)
+    V,T=recorta(V,T,g); V=suaviza_borde(V,T,6); V,T=reduce(V,T,340 if not c.hd else 2400,0); V=suaviza_borde(V,T,2); sup=Sup(V,T); w=peso_prenda(c,f,V,T,6)
     Vd,Td=dobladillo(V,T,.006,.014); c.pon(Vd,Td,m,w,normales=grad(f,V,.004))
     for s in(1,-1):
         parche(c,sup,rect(s*.052,s*.122,1.045,1.115,-.5,4,3),(0,1,0),m,w,.006)
