@@ -1,7 +1,7 @@
 // Luz calculada en Blender: dos rejillas a la vez, la de fuera (A) y la del interior donde esta la persona (B)
 import * as THREE from 'three/webgpu';
 import { texture3D, uniform, vec3, float, positionWorld, normalWorld, Fn, If, select, step, clamp, min, max, mix, smoothstep } from 'three/tsl';
-import { luz, U } from './mats.js';
+import { luz, U } from './mats.js'; import { luzDe } from './baja.js';
 const t3 = (d, k) => { const t = new THREE.Data3DTexture(d, k[0], k[2], k[1] * 12); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 const nulo = t3(new Uint8Array(4 * 12 * 8).fill(0), [2, 2, 2]);
 const caja = () => ({ o: uniform(new THREE.Vector3(1e6, 1e6, 1e6)), d: uniform(new THREE.Vector3(1, 1, 1)), k: uniform(new THREE.Vector3(2, 2, 2)), t: texture3D(nulo) });
@@ -14,8 +14,8 @@ const mezcla = (lam, fuera) => Fn(() => { const p = positionWorld, n = normalWor
 export function activaLuz() { const base = () => mezcla(0, luz.fuera), lam = () => mezcla(6, luz.nada); let c0, l0; luz.ao = () => (c0 = base()).a; luz.rebote = () => (c0 || base()).rgb.mul(esc.x).mul(U.solE).mul(U.reb).add(lam().rgb.mul(esc.y).mul(U.lamp)); }
 const V = { vol: [], act: null };
 export async function cargaLuz(z) {
-  const [j, b] = await Promise.all([fetch(`luz/${z}.json`).then(r => r.json()), fetch(`luz/${z}.bin.gz`).then(async r => { const d = new Uint8Array(await r.arrayBuffer()); if (d[0] !== 0x1f) return d; return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); })]);
-  let i = 0; esc.value.set(...j.esc); V.esc = j.esc; for (const v of j.vol) { const n = v.k[0] * v.k[1] * v.k[2] * 24; v.a = b.subarray(i, i + n); v.b = b.subarray(i + n, i + 2 * n); i += 2 * n; v.t = t3(b.subarray(i - 2 * n, i), v.k); V.vol.push(v); } if (V.vol[0].n === 'fuera') pon(A, V.vol[0]); return V;
+  const j = await luzDe(z);
+  esc.value.set(...j.esc); V.esc = j.esc; for (const v of j.vol) { const n = v.k[0] * v.k[1] * v.k[2] * 24; v.a = v.d8.subarray(0, n); v.b = v.d8.subarray(n); v.t = t3(v.d8, v.k); V.vol.push(v); } if (V.vol[0].n === 'fuera') pon(A, V.vol[0]); return V;
 }
 const pon = (C, v) => { C.o.value.set(...v.o); C.d.value.set(...v.d); C.k.value.set(...v.k); C.t.value = v.t; };
 const cabe = (v, p, m = 0) => [0, 1, 2].every(i => { const q = p.getComponent(i) - v.o[i]; return q > -m && q < v.d[i] * (v.k[i] - 1) + m; });

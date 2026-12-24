@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="data:,"><title>Mundo Caribe</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="data:,"><title>Mundo Caribe</title><link rel="modulepreload" href="app/main.js">
 <style>
 :root{--t:#0b2a33;--a:#ffb52e;--v:#0f6e7c;--p:rgba(9,34,42,.82)}
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:var(--t);color:#fff;font:15px/1.4 "Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}canvas{display:block}body>canvas{touch-action:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:2px solid var(--a);outline-offset:2px}
@@ -19,4 +19,15 @@
 .tac #mini{top:14px;bottom:auto;width:104px;height:104px}.tac #mini canvas{width:104px;height:104px}.tac #reloj{top:122px;bottom:auto;font-size:15px}.tac #obj{left:calc(max(18px,env(safe-area-inset-left)) + 118px);font-size:14px;max-width:46vw}.tac #acc{pointer-events:auto;bottom:112px;left:auto;right:calc(max(22px,env(safe-area-inset-right)) + 80px);transform:none;padding:14px 18px;background:var(--a);color:var(--t);font-weight:650}.tac #acc:not(.si){pointer-events:none}.tac #visor span{display:none}.tac #tel{height:min(560px,calc(100dvh - 20px));bottom:10px}
 @media (max-height:480px){.apps{grid-template-columns:repeat(3,1fr);gap:8px 2px}.apps svg{width:48px;height:48px;padding:11px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style></head><body><div id="fps"></div><div id="negro"></div><div id="carga"><h1>Mundo Caribe</h1><p>Cargando…</p><div id="barra"><i></i></div></div><script type="module" src="app/main.js"></script></body></html>
+</style></head><body><div id="fps"></div><div id="negro"></div><div id="carga"><h1>Mundo Caribe</h1><p>Cargando…</p><div id="barra"><i></i></div></div><script src="l/lista.js"></script><script>
+// se pide todo a la vez nada mas abrir, y la barra ensena lo que de verdad ha bajado
+(() => { const q = new URLSearchParams(location.search), z = (q.get('z') || 'hotel').replace(/\W/g, ''), gl = q.has('gl') || !navigator.gpu, $ = s => document.querySelector(s); let guardada = null; try { guardada = localStorage.mc_cal; } catch (e) {}
+const MC = window.MC = { m: new Map(), kb: {}, hecho: 0, total: 0, cal: gl ? 'baja' : q.get('cal') || guardada || (matchMedia('(pointer:coarse)').matches ? 'baja' : 'alta') }; let pinta = 0;
+const barra = () => { if (pinta) return; pinta = requestAnimationFrame(() => { pinta = 0; if (!MC.total || MC.fin) return; const k = Math.min(1, MC.hecho / MC.total); $('#barra i').style.width = Math.round(k * 70) + '%'; $('#carga p').textContent = k < 1 ? 'Descargando el sitio… ' + Math.floor(k * 100) + ' %' : 'Preparando el sitio…'; }); };
+const pide = async (u, n) => { let c = 0; try { const r = await fetch(u); if (!r.ok) throw Object.assign(new Error('falta ' + u), { fijo: r.status === 404 }); if (!r.body || !MC.peso[u]) return await r.arrayBuffer(); const L = [], l = r.body.getReader(); for (;;) { const { done, value } = await l.read(); if (done) break; L.push(value); c += value.length; MC.hecho += value.length; barra(); } const b = new Uint8Array(c); let i = 0; for (const p of L) { b.set(p, i); i += p.length; } return b.buffer; } catch (e) { MC.hecho -= c; if (n > 2 || e.fijo) throw e; await new Promise(s => setTimeout(s, 700 * (n + 1))); return pide(u, n + 1); } };
+MC.baja = u => { let p = MC.m.get(u); if (!p) { MC.m.set(u, p = pide(u, 0)); p.then(b => { MC.kb[u] = b.byteLength; }, () => {}); } return p; };
+const L = window.MC_LISTA?.[z]?.[MC.cal === 'baja' ? 'baja' : 'alta'] || []; MC.peso = Object.fromEntries(L); for (const [, n] of L) MC.total += n;
+$('#carga').style.setProperty('--foto', `url(img/${z}.webp)`); for (const [u] of L) MC.baja(u);
+// sin tarjeta para WebGPU se pasa a la version compatible antes de seguir
+if (!gl) navigator.gpu.requestAdapter().then(a => { if (!a) { q.set('gl', ''); location.replace('?' + q); } }).catch(() => {}); })();
+</script><script type="module" src="app/main.js"></script></body></html>

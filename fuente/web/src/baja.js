@@ -1,0 +1,10 @@
+// Descargas: todo lo de un sitio se pide a la vez desde index.html (window.MC) y aqui se recoge ya bajado. Los archivos ligeros salen de aligera.mjs y aligera.py
+import * as THREE from 'three/webgpu'; const MC = window.MC;
+export const baja = u => MC.baja(u), CAL0 = MC.cal, mitad = MC.cal === 'baja';
+const imagen = async u => createImageBitmap(new Blob([await baja(u)], { type: 'image/webp' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+// la textura se devuelve al momento y se rellena cuando llega, ya descodificada fuera del hilo principal
+export function textura(n, lista) { const u = 'l/tex/' + (mitad ? 'm/' : '') + n + '.webp', t = new THREE.Texture(); t.flipY = false; imagen(u).then(b => { t.image = b; t.needsUpdate = true; lista?.(t); }).catch(() => console.error('falta textura ' + u)); return t; }
+const pix = async u => { const b = await createImageBitmap(new Blob([await baja(u)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
+// la luz calculada viene como baldosas en dos imagenes: color y, en gris, la cuarta componente
+export async function luzDe(z) { const [j, C, A] = await Promise.all([baja(`l/luz/${z}.json`).then(b => JSON.parse(new TextDecoder().decode(b))), pix(`l/luz/${z}.webp`), pix(`l/luz/${z}_a.webp`)]); const W = C.width, c = new Uint32Array(C.data.buffer), a = A.data;
+  for (const v of j.vol) { const [nx, ny, nz] = v.k, tw = nx + 15 >> 4 << 4, th = nz + 15 >> 4 << 4, R = new Uint32Array(nx * ny * nz * 12), D = new Uint8Array(R.buffer); let x = 0, y = v.y, i = 0; for (let k = 0; k < 12 * ny; k++) { if (x + tw > W) { x = 0; y += th; } for (let f = 0; f < nz; f++) { const o = (y + f) * W + x; R.set(c.subarray(o, o + nx), i); for (let e = 0; e < nx; e++) D[(i + e) * 4 + 3] = a[(o + e) * 4]; i += nx; } x += tw; } v.d8 = D; } return j; }

@@ -1,7 +1,7 @@
 # Créditos
 
 **Planos:** © colaboradores de OpenStreetMap, licencia ODbL (https://www.openstreetmap.org/copyright).
-**Motor:** three.js (MIT), three-mesh-bvh (MIT), esbuild (MIT, solo para construir).
+**Motor:** three.js (MIT), three-mesh-bvh (MIT), meshoptimizer (MIT), esbuild (MIT, solo para construir).
 **Materiales:** Poly Haven, CC0 (https://polyhaven.com/license). Los usados o probados:
 
 | Material | Tipo | Autoría |

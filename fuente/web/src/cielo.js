@@ -2,8 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { texture, vec2, vec3, float, uniform, mix, atan, asin, clamp, positionWorld, cameraPosition, normalize, Fn, pow, smoothstep, dot, max, normalWorldGeometry, positionLocal } from 'three/tsl';
 import { U } from './mats.js';
-const tl = new THREE.TextureLoader(); let D = {}; const T = {};
-const carga = k => T[k] ??= new Promise(ok => tl.load('tex/cielo_' + k + '.webp', t => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }));
+import { textura } from './baja.js'; let D = {}; const T = {};
+const carga = k => T[k] ??= new Promise(ok => textura('cielo_' + k, t => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }));
 const vacio = new THREE.DataTexture(new Uint8Array([90, 120, 160, 255]), 1, 1); vacio.needsUpdate = true;
 const cap = () => ({ t: texture(vacio), g: uniform(0), s: uniform(new THREE.Vector3(1, 1, 1)) }); const A = cap(), B = cap(), mz = uniform(0), suelo = uniform(new THREE.Color(.4, .35, .3)), disco = uniform(0);
 const lee = (c, d) => { const u = atan(d.z, d.x).div(Math.PI * 2).add(.5).add(c.g), v = asin(clamp(d.y, 0.002, 1)).div(Math.PI / 2).mul(.998).add(.001); return pow(c.t.sample(vec2(u, v)).level(0).rgb, vec3(2.2)).mul(c.s); };

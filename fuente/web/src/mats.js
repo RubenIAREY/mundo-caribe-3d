@@ -1,13 +1,12 @@
 // Materiales: se montan por nombre a partir de datos/mats.json
 import * as THREE from 'three/webgpu';
 import { texture, uv, vec2, vec3, vec4, float, uniform, mix, smoothstep, fract, floor, fwidth, step, normalMap, vertexColor, positionWorld, positionLocal, positionGeometry, time, sin, hash, clamp, max, min, length, dot, normalWorld, normalWorldGeometry, cameraPosition, normalize, pow, abs, saturate, normalLocal, attribute, frontFacing, If, Fn, dFdx, dFdy, positionView, normalView, normalGeometry, cross, sign } from 'three/tsl';
-const cache = {}, tl = new THREE.TextureLoader(); export const Q = { aniso: 8, mitad: false };
-const mitad = t => { if (!Q.mitad) return; const i = t.image, c = document.createElement('canvas'); c.width = Math.max(256, i.width >> 1); c.height = Math.max(256, i.height >> 1); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); t.image = c; };
+import { textura } from './baja.js'; const cache = {}; export const Q = { aniso: 8, mitad: false };
 export const U = { sol: uniform(new THREE.Vector3(0, 1, 0)), solE: uniform(new THREE.Color(1, 1, 1)), viento: uniform(1), mojado: uniform(0), noche: uniform(0), bajo: uniform(0), jug: uniform(new THREE.Vector3()), reb: uniform(1), lamp: uniform(1) };
 export const cargas = [];
 export function tex(n, srgb = false) {
-  if (cache[n]) return cache[n]; const e = /\.\w+$/.test(n) ? n : n + '.webp';
-  const t = tl.load('tex/' + e, mitad, undefined, () => console.error('falta textura ' + e)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Q.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return cache[n] = t;
+  if (cache[n]) return cache[n]; const e = n.replace(/\.\w+$/, '');
+  const t = textura(e); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Q.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return cache[n] = t;
 }
 let D = null, medias = {}; export const M = {}; export const setMats = (d, e) => { D = d; medias = e; };
 const lin = c => { const k = new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); return vec3(k.r, k.g, k.b); };
