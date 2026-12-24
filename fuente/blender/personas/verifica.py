@@ -1,6 +1,6 @@
-"""Comprueba los GLB de nuevo3: huesos, orden, jerarquia y reposo iguales a gente1/personaje en uso; 4 huesos por vertice,
+"""Comprueba los GLB de nuevo5: huesos, orden, jerarquia y reposo iguales a gente1/personaje en uso; 4 huesos por vertice,
 pesos que suman 1, sin JOINTS_1, color por vertice, triangulos, materiales y deformacion del pantalon y la falda al sentarse y correr.
-blender -b --factory-startup -P blender/personas3/verifica.py"""
+blender -b --factory-startup -P blender/personas5/verifica.py"""
 import bpy,os,json,struct,math
 from mathutils import Matrix,Vector
 import numpy as np
@@ -40,8 +40,8 @@ mal_total=0
 ref=lee(os.path.join(R,'web','glb','gente1.glb'))
 for n in ('personaje','gente1','gente2','gente3','gente4','gente5'):
     base=os.path.join(R,'web','glb',{'gente3':'gente2','gente4':'gente2','gente5':'gente1'}.get(n,n)+'.glb')
-    x=lee(base); y=lee(os.path.join(R,'web','glb','nuevo3',n+'.glb'))
-    A,_=carga(base); ra=reposo(A); a,obs=carga(os.path.join(R,'web','glb','nuevo3',n+'.glb')); rb=reposo(a)
+    x=lee(base); y=lee(os.path.join(R,'web','glb','nuevo5',n+'.glb'))
+    A,_=carga(base); ra=reposo(A); a,obs=carga(os.path.join(R,'web','glb','nuevo5',n+'.glb')); rb=reposo(a)
     k=y[6][0]/x[6][0]     # la gente nueva tiene otra altura: reposo comparado a escala
     dif=max(float(np.max(np.abs(np.r_[ra[h][1][:3,:3]-rb[h][1][:3,:3]].ravel()))) for h in ra); dpos=max(float(np.abs(ra[h][1][:3,3]*k-rb[h][1][:3,3]).max()) for h in ra)
     mx=0;mal=0

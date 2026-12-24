@@ -53,76 +53,130 @@ def medidas(c):
     if mu: cx=[(.925,.170,.125,.006),(.99,.146,.108,.006),(1.07,.122,.090,.004),(1.18,.136,.100,-.002),(1.27,.148,.122,-.012),(1.34,.152,.106,0),(1.40,.142,.090,.008),(1.44,.108,.070,.012),(1.475,.068,.056,.012),(1.50,.052,.048,.012)]
     return [(z,x*K,y*K**(1.6 if z<1.2 else 1),cy-(K-1)*.08*(1 if z<1.2 else 0)) for z,x,y,cy in cx],(K**.8)*(.86 if mu else 1)
 def campo_torso(c,manga=.158,fuerza=1.0,holgura=0.):
+    """Cuerpo cenido (vestido)."""
     cx,rb=medidas(c); J=c.J; SX=c.SX
-    def f(P):
-        x,y,z=P[:,0],P[:,1],P[:,2]; ax=np.abs(x)
-        d=loft_sdf(P,cx)-holgura
+    def partes(P):
+        d=loft_sdf(P,cx)-holgura; b=np.full(len(P),9.)
         for s in(1,-1):
             j=J[s]
             d=smin(d,cono(P,(s*.055,.014,1.425),(s*(SX-.012),.008,1.392),.046*rb+holgura,.049*rb+holgura),.045)
-            d=smin(d,cono(P,j['S'],j['S']+j['d']*(manga+.045),.051*rb,.0465*rb),.036)
-        ang=np.arctan2(x,-y); A=fuerza
-        rug=np.zeros(len(P))
-        # pocos pliegues, anchos y redondeados: que la malla los pueda seguir sin romperse
-        onda_=lambda f: .5*np.sin(f)+.14*np.sin(2*f+.6)
-        th=np.arctan2(z-1.318,ax-.140); ro=np.sqrt((ax-.140)**2+(z-1.318)**2)                  # axila, en abanico hacia el pecho
-        rug+=.0080*onda_(th*6+ro*30)*np.exp(-((ro-.062)/.036)**2)*ss(1.0,.0,(ax-.140)/.03)
-        onda=z*150+1.5*np.sin(ang*2+1)+.5*np.sin(ang*3-z*20)                                     # cintura
-        rug+=.0088*onda_(onda)*np.exp(-((z-1.040)/.055)**2)*(.7+.3*np.sin(ang*3+2))
-        rug+=.0056*onda_((z-ax*.80)*92+ang*.6)*np.exp(-((z-1.16)/.072)**2)*ss(.02,.09,ax)        # diagonales
-        rug+=.0042*onda_((z+ax*.9)*120)*np.exp(-(((ax-.115)/.045)**2+((z-1.385)/.035)**2))       # hombro
-        d+=rug*A
-        for s in(1,-1):
-            j=J[s]; q=P-j['S']; t=q@j['d']; rr=nrm(q-t[:,None]*j['d']); m_=(rr<.09)&(x*s>.12)
-            d-=np.where(m_,.0024*ss(manga-.022,manga-.016,t),0)                                    # dobladillo de la manga
-            d+=np.where(m_,.0014*np.exp(-((t-.105*manga/.158)/.0042)**2),0)                       # costura del hombro
-            d+=np.where(m_&(manga>.1),.0022*A*np.sin(t*190+np.arctan2(q[:,1],q[:,2])*2)*ss(.045,.085,t)*ss(manga-.015,manga-.045,t),0)
-        return d
+            b=np.minimum(b,cono(P,j['S'],j['S']+j['d']*(manga+.045),.051*rb,.0465*rb))
+        return d,b
+    def f(P):
+        d,b=partes(P); return smin(d,b,.036)
+    f.partes=partes
     return f
-def corta_torso(c,abajo,manga,escote=0.):
+def campo_camisa(c,manga,fuerza=1.0,holgura=0.,metido=False):
+    """Camiseta de algodon: cae recta desde el pecho, hombro caido, mangas anchas y pliegues de verdad."""
+    mu=c.mu; K=c.K; J=c.J; SX=c.SX
+    cx=[(.890,.176,.134,.006),(.99,.170,.128,.005),(1.07,.167,.126,.002),(1.18,.172,.129,-.001),(1.28,.183,.131,-.003),(1.35,.190,.126,.002),(1.40,.185,.108,.008),(1.44,.140,.083,.012),(1.475,.082,.066,.012),(1.505,.064,.058,.012)]
+    if mu: cx=[(.890,.182,.130,.008),(.99,.160,.119,.005),(1.07,.148,.114,-.003),(1.18,.151,.118,-.008),(1.27,.158,.129,-.014),(1.34,.160,.118,-.003),(1.40,.148,.097,.008),(1.44,.111,.075,.012),(1.475,.074,.060,.012),(1.505,.058,.052,.012)]
+    if metido:   # por dentro del pantalon: se ajusta en la cintura y ablusa encima
+        bajo=[(.950,.126,.090,.005),(1.015,.130,.093,.005),(1.055,.158,.119,.003)] if not mu else [(.950,.140,.098,.008),(1.015,.116,.085,.006),(1.055,.138,.107,.0)]
+        cx=bajo+[q for q in cx if q[0]>1.06]
+    cx=[(z,x*K,y*K**(1.6 if z<1.2 else 1),cy-(K-1)*.08*(1 if z<1.2 else 0)) for z,x,y,cy in cx]
+    rb=(K**.8)*(.87 if mu else 1)
+    def partes(P):
+        d=loft_sdf(P,cx)-holgura; b=np.full(len(P),9.)
+        for s in(1,-1):
+            j=J[s]
+            d=smin(d,cono(P,(s*.055,.014,1.425),(s*(SX+(.002 if mu else .016)),.008,1.392 if mu else 1.404),.052*rb+holgura,.056*rb+holgura),.040)
+            b=np.minimum(b,cono(P,j['S']+j['d']*.012-np.array((0,0,.007 if mu else .001))+np.array((0 if mu else s*.006,0,0)),j['S']+j['d']*(manga+.06),.050*rb+holgura,.0625*rb+holgura))
+        return d,b
+    def f(P):
+        x,y,z=P[:,0],P[:,1],P[:,2]; ax=np.abs(x)
+        d0,b=partes(P); d=smin(d0,b,.026)
+        ang=np.arctan2(x,-y); A=fuerza; rug=np.zeros(len(P))
+        ola=lambda q: np.sin(q)+.25*np.sin(2*q+.6)
+        th=np.arctan2(z-1.300,ax-.150); ro=np.sqrt((ax-.150)**2+(z-1.300)**2)                          # axila, en abanico
+        rug+=.0045*ola(th*5+ro*22)*np.exp(-((ro-.070)/.038)**2)*ss(1.33,1.26,z)
+        if not metido:
+            rug+=.0052*np.sin(ang*7+1.6*np.sin(ang*3+1))*ss(1.21,1.02,z)                               # caida vertical hasta el bajo
+            rug+=.0048*ola(z*92+1.6*np.sin(ang*2+1)+np.sin(ang*3-z*20))*np.exp(-((z-1.045)/.060)**2)*(.35+.65*np.abs(np.sin(ang)))
+            rug+=.0036*ola((z-ax*.95)*78+ang*.6)*np.exp(-((z-1.165)/.085)**2)*ss(.05,.12,ax)           # tiran de la axila al costado
+        else:
+            rug+=.0070*ola(z*120+2*np.sin(ang*4)+ang*3)*np.exp(-((z-1.060)/.038)**2)
+            rug+=.0040*ola((z-ax*.80)*85)*np.exp(-((z-1.17)/.075)**2)*ss(.03,.10,ax)
+        d=d+rug*A
+        for s in(1,-1):
+            j=J[s]; q=P-j['S']; t=q@j['d']; rr=nrm(q-t[:,None]*j['d']); m_=(rr<.10)&(x*s>.13)&(b<d0+.008)
+            d=d-np.where(m_,.0022*ss(manga-.026,manga-.018,t),0)                                        # dobladillo de la manga
+            d=d+np.where(m_&(manga>.1),.0032*A*np.sin(t*125+np.arctan2(q[:,1],q[:,2])*2)*ss(.06,.10,t)*ss(manga-.02,manga-.05,t),0)
+        return d
+    f.partes=partes
+    return f
+def miembro_manga(f,V):
+    d,b=f.partes(V); return ss(-.035,.045,d-b)
+def peso_prenda(c,f,V,T,vueltas=14):
+    """El brazo arrastra la manga; la transicion se reparte por la malla para que no se rompa al levantar los brazos."""
+    from mathutils.kdtree import KDTree
+    J=c.J; m=miembro_manga(f,V); br={}
+    for s in(1,-1):
+        t=(V-J[s]['S'])@J[s]['d']; br[s]=m*ss(-.055,.125,t)*(V[:,0]*s>0)
+    a=np.concatenate([T[:,0],T[:,1],T[:,2],T[:,1],T[:,2],T[:,0]]); b=np.concatenate([T[:,1],T[:,2],T[:,0],T[:,0],T[:,1],T[:,2]])
+    g=np.maximum(np.bincount(a,minlength=len(V)),1)
+    for s in(1,-1):
+        v=br[s]
+        for _ in range(vueltas):
+            v=v*.4+.6*np.bincount(a,weights=v[b],minlength=len(V))/g
+            t=(V-J[s]['S'])@J[s]['d']; v=np.where((t>.10)&(m>.6)&(V[:,0]*s>0),br[s],v)
+        br[s]=v
+    kd=KDTree(len(V))
+    for i,p in enumerate(V): kd.insert(p,i)
+    kd.balance()
+    def w(Q):
+        i=np.array([kd.find(q)[1] for q in Q],int)
+        return c.cuerpo(Q,brazo={s:br[s][i] for s in(1,-1)})
+    return w
+def corta_torso(c,f,abajo,manga,escote=0.):
     J=c.J; mu=c.mu
     def g(V):
-        x,y,z=V[:,0],V[:,1],V[:,2]
-        g_=abajo+.006*np.sin(np.arctan2(x,y)*3)-z
-        r=np.sqrt(x*x+((y-.006)*1.05)**2); cuello=(.061 if not mu else .058)*(1 if c.K<1.1 else 1.06)+escote
-        g_=np.maximum(g_,np.minimum(cuello-r,(z-(1.452+.55*np.minimum(y,.03)-escote))*1.0))
+        x,y,z=V[:,0],V[:,1],V[:,2]; th=np.arctan2(x,y)
+        g_=abajo+.0085*np.sin(th*3+1)+.0050*np.sin(th*7)-z
+        r=np.sqrt(x*x+((y-.008)*1.04)**2); cuello=(.066 if not mu else .061)*(1 if c.K<1.1 else 1.09)+escote
+        g_=np.maximum(g_,np.minimum(cuello-r,(z-(1.447+.55*np.clip(y,-.06,.03)-escote))*1.0))
+        d,b=f.partes(V); manga_=b<d+.006
         for s in(1,-1):
             j=J[s]; q=V-j['S']; t=q@j['d']; rr=nrm(q-t[:,None]*j['d'])
-            g_=np.maximum(g_,np.where((rr<.10)&(x*s>.11),t-manga,-1))
+            g_=np.maximum(g_,np.where(manga_&(rr<.10)&(x*s>.11),t-manga,-1))
         return g_
     return g
-def torso(c,m,abajo=.938,manga=.158,tris=(2700,430),cuello='canale',fuerza=1.0,dobles=None,escote=0.):
-    hd=c.hd; f=campo_torso(c,manga,fuerza)
-    V,T=redes(f,(-.38,-.19,abajo-.03),(.38,.19,1.52),.0046 if hd else .0086)
-    V,T=reduce(V,T,tris[0] if hd else tris[1],1)
-    V,T=recorta(V,T,corta_torso(c,abajo,manga,escote))
-    sup=Sup(V,T)
-    for l in lazos(V,T):
-        L=V[l]; cen=L.mean(0); L=L
-        if cen[2]>1.38 and abs(cen[0])<.04: pass
-        else:
-            n=(24 if hd else 12) if abs(cen[0])>.1 else (40 if hd else 16)
-            C=remuestra(L,n,2); N=grad(f,C)
-            c.pon(*cinta(C,N,[(-.0045,-.009),(.0026,-.008),(.0034,.004),(-.001,.0075)] if hd else [(-.0045,-.009),(.0034,-.001),(-.001,.0075)],cerrada=True),m,c.cuerpo,suave=False)
-    if cuello=='canale':
-        n=56 if hd else 24; C=[]; r0=(.061 if not c.mu else .058)+escote+.0035
-        for a_ in np.linspace(0,2*math.pi,n,endpoint=False):
-            x=r0*math.sin(a_); y=.006-r0*math.cos(a_)/1.05
-            h,_=sup.rayo((x*1.04,y+(y-.006)*.04,1.62),(0,0,-1))
-            zt=1.452+.55*min(y,.03)-escote
-            C.append(np.array((x,y,h[2]+.001 if h is not None and h[2]>zt-.02 else zt)))
-        C=np.array(C)
-        for _ in range(3): C[:,2]=(C[:,2]*2+np.roll(C[:,2],1)+np.roll(C[:,2],-1))/4
-        an=[1.0+.13*(i%2) for i in range(n)]
-        c.pon(*cinta(C,radial(C),perfil_tubo(.0052,.0075,6 if hd else 4),cerrada=True,anchos=an),m,c.cuerpo)
-    if dobles is None: dobles=False
-    if dobles: V,T=dobladillo(V,T,.005,.012)
-    c.pon(V,T,m,c.cuerpo)
-    return sup,f
+def cuello_punto(c,f,V,T,m,peso):
+    """Tira de canale que une el borde del escote con la piel del cuello: sin aro suelto ni hueco."""
+    ls=[V[l] for l in lazos(V,T) if V[l][:,2].mean()>1.40 and abs(V[l][:,0].mean())<.04]
+    if not ls: return
+    n=44 if c.hd else 20
+    L=max(ls,key=len); C=remuestra(L,n,3); eje=np.array((0,.010,0))
+    d=C-eje; d[:,2]=0; ro=nrm(d); d/=ro[:,None]
+    rs=np.arange(.095,.020,-.0006)
+    def piel(z):
+        P=eje+d[:,None,:]*rs[None,:,None]; P[:,:,2]=z[:,None]
+        F_=c.cabeza(P.reshape(-1,3)).reshape(n,len(rs)); return rs[np.argmax(F_<0,1)]
+    z0=C[:,2]; z1=z0+.008; ri=piel(z1); ri=np.minimum(ri,ro-.004)
+    def aro(r,z): P=eje+d*r[:,None]; P[:,2]=z; return P
+    f0=C+grad(f,C)*.0012; f0[:,2]-=.003
+    filas=[aro(ro+.0030,z0-.004),aro(ro*.62+ri*.38+.001,z0+.0085),aro(ri+.0048,z1+.0050),aro(ri-.0015,z1-.001)]
+    P=np.concatenate(filas); Tt=[]
+    for i in range(3):
+        for k in range(n):
+            a=i*n+k; b=i*n+(k+1)%n; Tt+=[(a,b,b+n),(a,b+n,a+n)]
+    Tt=np.array(Tt); ref=np.tile(eje,(len(Tt),1)); cen=P[Tt].mean(1); ref=cen-np.concatenate([np.stack([d[k]*.01+np.array((0,0,.02)) for k in range(n) for _ in(0,1)])]*3)
+    P,Tt=orienta(P,Tt,ref)
+    c.pon(P,Tt,m,peso)
+def torso(c,m,abajo=.915,manga=.19,tris=(3000,900),cuello='canale',fuerza=1.0,escote=0.,metido=False):
+    hd=c.hd; f=campo_camisa(c,manga,fuerza,metido=metido)
+    V,T=redes(f,(-.40,-.20,abajo-.04),(.40,.20,1.53),.0046 if hd else .0080)
+    V,T=reduce(V,T,tris[0] if hd else tris[1],3 if hd else 2)
+    V,T=recorta(V,T,corta_torso(c,f,abajo,manga,escote))
+    V=suaviza_borde(V,T,5)
+    sup=Sup(V,T); w=peso_prenda(c,f,V,T,14 if hd else 6)
+    if cuello=='canale': cuello_punto(c,f,V,T,m,w)
+    nc=grad(f,V,.004)
+    Vd,Td=dobladillo(V,T,.0045,.016,salta=lambda p:cuello=="canale" and p[2]>1.40 and abs(p[0])<.10); c.pon(Vd,Td,m,w,normales=nc)
+    return sup,f,w
 
 def camisa_uniforme(c,m):
-    sup,f=torso(c,m,abajo=.965,manga=.165,tris=(3000,560),cuello=None,fuerza=.55)
-    w=c.cuerpo
+    sup,f,w=torso(c,m,abajo=.965,manga=.175,tris=(3000,850),cuello=None,fuerza=.6,metido=True)
     # cuello de pico
     ang=np.linspace(math.radians(16),math.radians(344),17)
     filas=[[],[],[]]
@@ -153,24 +207,20 @@ def camisa_uniforme(c,m):
         disco(c,sup,(s*.094,.011,1.7),(0,0,-1),.0055,'plastico_negro',w,.009)
 
 def chaleco(c,m):
-    cx,rb=medidas(c); J=c.J; SX=c.SX
-    f=campo_torso(c,.02,.35,.013)
-    V,T=redes(f,(-.30,-.20,.96),(.30,.20,1.52),.0082 if not c.hd else .005)
-    V,T=reduce(V,T,230 if not c.hd else 2400,1)
+    J=c.J; SX=c.SX; f=campo_camisa(c,.02,.30,.018,metido=True)
+    V,T=redes(f,(-.30,-.20,.96),(.30,.20,1.53),.0080 if not c.hd else .005)
+    V,T=reduce(V,T,310 if not c.hd else 2400,1)
     def g(V):
         x,y,z=V[:,0],V[:,1],V[:,2]
-        g_=1.005-z
-        r=np.sqrt(x*x+(y-.008)**2); g_=np.maximum(g_,np.where(z>1.42,.075-r,-1))
-        g_=np.maximum(g_,np.where(y<0,(.030+np.maximum(0,z-1.22)*.22+np.maximum(0,1.09-z)*.20)-np.abs(x),-1))
-        sisa=np.sqrt((np.abs(x)-(SX+.030))**2+(np.maximum(0,np.abs(z-1.355)-.035)*1.0)**2)
-        g_=np.maximum(g_,np.where(z>1.24,.052-sisa,-1))
-        g_=np.maximum(g_,np.abs(x)-(SX+.012)-np.where(z<1.29,.06,0))
+        g_=1.012-z
+        r=np.sqrt(x*x+(y-.008)**2); g_=np.maximum(g_,np.where(z>1.40,.082-r,-1))
+        g_=np.maximum(g_,np.where(y<0,(.032+np.maximum(0,z-1.22)*.22+np.maximum(0,1.09-z)*.16)-np.abs(x),-1))
+        sisa=np.sqrt(((np.abs(x)-(SX+.040))*1.0)**2+(np.maximum(0,np.abs(z-1.335)-.030))**2)
+        g_=np.maximum(g_,np.where(z>1.22,.064-sisa,-1))
+        g_=np.maximum(g_,np.abs(x)-(SX+.010)-np.where(z<1.27,.08,0))
         return g_
-    V,T=recorta(V,T,g); sup=Sup(V,T); w=c.cuerpo
-    for l in lazos(V,T):
-        L=V[l]; n=int(min(70,max(14,np.sum(nrm(np.diff(L,axis=0)))/(.030 if c.hd else .055))))
-        C=remuestra(L,n,2); c.pon(*cinta(C,grad(f,C),[(-.004,-.006),(.003,0),(-.004,.006)],cerrada=True),m,w,suave=False)
-    nc=grad(f,V); c.pon(V,T,m,w,normales=nc)
+    V,T=recorta(V,T,g); V=suaviza_borde(V,T,8); sup=Sup(V,T); w=peso_prenda(c,f,V,T,6)
+    Vd,Td=dobladillo(V,T,.006,.014); c.pon(Vd,Td,m,w,normales=grad(f,V,.004))
     for s in(1,-1):
         parche(c,sup,rect(s*.052,s*.122,1.045,1.115,-.5,4,3),(0,1,0),m,w,.006)
         parche(c,sup,rect(s*.050,s*.124,1.114,1.138,-.5,3,2),(0,1,0),m,w,.010)
@@ -313,27 +363,28 @@ def peso_falda(c):
         for p,w in zip(V,base):
             x,y,z=p
             if z>=1.015: out.append(w); continue
-            leg=float(ss(1.015,.775,z)); L=float(ss(-.13,.13,x))
+            k_=float(ss(-.04,.06,y)); leg=float(ss(1.015+.01*k_,.86-.10*k_,z)); L=float(ss(-.16,.16,x))
             d={'Hips':1-leg,'LeftUpLeg':leg*L,'RightUpLeg':leg*(1-L)}
             out.append({a:b for a,b in d.items() if b>.004} or {'Hips':1.0})
         return out
     return f
 def vestido(c,m):
-    hd=c.hd; corp=campo_torso(c,.070,.45); K=c.K
-    falda=[(.50,.192,.138,.004),(.70,.180,.126,.006),(.86,.180,.122,.010),(.93,.175,.122,.012),(1.00,.132,.098,.008),(1.06,.118,.090,.006)]
+    hd=c.hd; corp=campo_torso(c,.070,.45,.003); K=c.K
+    falda=[(.50,.168,.122,.004),(.70,.170,.120,.006),(.86,.178,.122,.010),(.93,.175,.122,.012),(1.00,.132,.098,.008),(1.06,.118,.090,.006)]
     falda=[(z,x*K,y*K,cy) for z,x,y,cy in falda]
     def f(P):
         x,y,z=P[:,0],P[:,1],P[:,2]; ang=np.arctan2(x,-y)
         a=np.maximum(corp(P),1.035-z)
         b=loft_sdf(P,falda)
         hondo=ss(.99,.62,z)
-        b+=.0075*np.sin(ang*9+1.3*np.sin(ang*3))*hondo
+        b+=.0040*np.sin(ang*7+1.3*np.sin(ang*3))*hondo
         b+=.0035*cresta(z*160+np.sin(ang*5)*2)*np.exp(-((z-1.01)/.03)**2)
         return smin(a,b,.018)
     V,T=redes(f,(-.33,-.23,.47),(.33,.23,1.52),.0080 if not hd else .005)
-    V,T=reduce(V,T,1550 if not hd else 6000,1)
-    V,T=recorta(V,T,corta_torso(c,.515,.078,.004))
-    sup=Sup(V,T); w=peso_falda(c)
+    V,T=reduce(V,T,1330 if not hd else 6000,1)
+    V,T=recorta(V,T,corta_torso(c,corp,.515,.078,.004))
+    V=suaviza_borde(V,T,4); sup=Sup(V,T); wf=peso_falda(c); wp=peso_prenda(c,corp,V,T,6)
+    w=lambda Q:[b if q[2]>1.015 else a_ for q,a_,b in zip(Q,wf(Q),wp(Q))]
     ls=lazos(V,T)
     bajo=np.array(sorted({i for l in ls for i in l if V[i][2]<.60}))                       # el bajo, en un solo aro
     bajo=bajo[np.argsort(np.arctan2(V[bajo][:,0],-V[bajo][:,1]))]

@@ -82,3 +82,18 @@ def caja(c,medio,u=(1,0,0),v=(0,1,0),bisel=.004,seg=1):
     V=np.array([q.co[:] for q in bm.verts]); T=np.array([[q.index for q in f.verts] for f in bm.faces]); bm.free()
     u=uni(u); v=uni(np.asarray(v,float)-u*(np.asarray(v,float)@u)); w=np.cross(u,v)
     return np.asarray(c)+V[:,:1]*u+V[:,1:2]*v+V[:,2:]*w,T
+
+def mechon_fino(pts,fuera,anchos,gruesos):
+    """Mechon en cinta de dos caras en tejadillo, acabado en punta. 4 triangulos por tramo."""
+    P=np.array(pts,float); N=np.array(fuera,float); n=len(P)-1; V=[]; T=[]
+    for i in range(n):
+        t=uni(P[i+1]-P[max(i-1,0)]); o=uni(N[i]-t*(N[i]@t)); b=np.cross(o,t); w=anchos[i]/2
+        V+=[P[i]-b*w,P[i]+o*gruesos[i],P[i]+b*w]
+    V.append(P[n]); tip=len(V)-1
+    for i in range(n-1):
+        for k in (0,1):
+            a=i*3+k; T+=[(a,a+1,a+4),(a,a+4,a+3)]
+    for k in (0,1): T.append(((n-1)*3+k,(n-1)*3+k+1,tip))
+    V=np.array(V); T=np.array(T); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]])
+    ref=N[np.minimum(T.min(1)//3,n)]; m=np.einsum('ij,ij->i',fn,ref)<0; T[m]=T[m][:,::-1]
+    return V,T

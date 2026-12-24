@@ -1,5 +1,5 @@
 """Fotos comparativas (actual | nuevo) con los materiales tratados como en el juego.
-blender -b --factory-startup -P blender/personas3/retratos.py -- salida=<carpeta temporal> [personaje gente1 ...] [cara perfil nuca cuerpo tres espalda pies]"""
+blender -b --factory-startup -P blender/personas5/retratos.py -- salida=<carpeta temporal> [personaje gente1 ...] [cara perfil nuca cuerpo tres espalda pies]"""
 import bpy,os,sys,math
 sys.dont_write_bytecode=True
 AQUI=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.dirname(AQUI))
@@ -34,7 +34,7 @@ def material(nm,col):
 for n in nombres:
     for modo in ('actual','nuevo'):
         limpia(); quien=ANTES.get(n,n) if modo=='actual' else n
-        ruta=os.path.join(RAIZ,'web','glb',*([] if modo=='actual' else ['nuevo3']),quien+'.glb')
+        ruta=os.path.join(RAIZ,'web','glb',*([] if modo=='actual' else ['nuevo5']),quien+'.glb')
         bpy.ops.import_scene.gltf(filepath=ruta)
         col={}; k=1.0
         for o in bpy.context.scene.objects:

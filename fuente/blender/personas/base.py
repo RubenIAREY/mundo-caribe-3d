@@ -89,12 +89,12 @@ def recorta(V,T,g):
             if s[k]!=s[(k+1)%3]: pol.append(corte(i,j))
         for k in range(1,len(pol)-1): out.append((pol[0],pol[k],pol[k+1]))
     V=np.array(V); T=np.array(out,int).reshape(-1,3); u=np.unique(T); m=-np.ones(len(V),int); m[u]=np.arange(len(u)); return V[u],m[T]
-def dobladillo(V,T,hondo=.0045,ancho=.014):
+def dobladillo(V,T,hondo=.0045,ancho=.014,salta=None):
     """Da grosor a los bordes abiertos: vuelve la tela hacia dentro."""
     E={}
     for t in T:
         for k in range(3): E[(int(t[k]),int(t[(k+1)%3]))]=int(t[(k+2)%3])
-    borde=[(a,b,c) for (a,b),c in E.items() if (b,a) not in E]
+    borde=[(a,b,c) for (a,b),c in E.items() if (b,a) not in E and not (salta and salta(V[a]))]
     N=np.zeros_like(V)
     fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]])
     for k in range(3): np.add.at(N,T[:,k],fn)
@@ -139,3 +139,16 @@ def ss(a,b,x):
     t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def lin(c): return [(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4) for x in c]
 
+
+def suaviza_borde(V,T,it=4):
+    """Alisa los lazos abiertos de una malla (quita los dientes que deja recortar)."""
+    E={(int(t[k]),int(t[(k+1)%3])) for t in T for k in range(3)}
+    ab=[(a,b) for a,b in E if (b,a) not in E]; vec={}
+    for a,b in ab: vec.setdefault(a,[]).append(b); vec.setdefault(b,[]).append(a)
+    V=np.array(V)
+    for _ in range(it):
+        N=V.copy()
+        for v,l in vec.items():
+            if len(l)==2: N[v]=V[v]*.5+(V[l[0]]+V[l[1]])*.25
+        V=N
+    return V
